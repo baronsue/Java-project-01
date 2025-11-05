@@ -118,5 +118,18 @@ public class Order {
 
         items.remove(item);
     }
-    
+
+    /**
+     * Sets the order status.
+     * 
+     * @param status New status (cannot be null)
+     * @throws IllegalArgumentException if status is null
+     */
+    public void setStatus(OrderStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("Status cannot be null");
+        }
+
+        this.status = status;
+    }
 }
