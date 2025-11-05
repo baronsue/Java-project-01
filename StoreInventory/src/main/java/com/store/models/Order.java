@@ -78,5 +78,44 @@ public class Order {
         return orderDate;
     }
 
+    // Order management methods
 
+    /**
+     * Adds an item to the order.
+     * 
+     * @param item OrderItem to add (cannot be null)
+     * @throws IllegalArgumentException if item is null
+     */
+    public void addItem(OrderItem item) {
+        if (item == null) {
+            throw new IllegalArgumentException("Order item cannot be null");
+        }
+
+        // Check if product already exists in the order
+        for (OrderItem existingItem : items) {
+            if (existingItem.getProduct().getProductId()
+                    .equals(item.getProduct().getProductId())) {
+                // Update the quantity instead of adding duplicates
+                existingItem.setQuantity(
+                    existingItem.getQuantity() + item.getQuantity());
+                return;
+            }
+        }
+
+        items.add(item);
+    }
+
+    /**
+     * Removes an item from the order.
+     * 
+     * @param item OrderItem to remove
+     * @throws IllegalArgumentException if item doesn't exist
+     */
+    public void removeItem(OrderItem item) {
+        if (!items.contains(item)) {
+            throw new IllegalArgumentException("Items does not exist in this order");
+        }
+
+        items.remove(item);
+    }
 }
