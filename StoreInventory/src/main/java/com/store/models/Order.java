@@ -132,4 +132,129 @@ public class Order {
 
         this.status = status;
     }
+
+    // Calculation methods
+
+    /**
+     * Calculates the subtotal (sum of all item subtotals).
+     * 
+     * @return Sum of all item.getSubtotal()
+     */
+    public double getSubtotal() {
+        double subtotal = 0.0;
+        for (OrderItem item : items) {
+            subtotal += item.getSubtotal();
+        }
+        return subtotal;
+    }
+
+    /**
+     * Calculates the tax (10% of subtotal).
+     * 
+     * @return Subtotal * 0.10
+     */
+    public double getTax() {
+        return getSubtotal() * TAX_RATE;
+    }
+
+    /**
+     * Calculates the discount (based on customer loyalty points).
+     * 
+     * @return Subtotal * (customer.getLoyaltyDiscount() / 100.0)
+     */
+    public double getDiscount() {
+        return getSubtotal() * (customer.getLoyaltyDiscount() / 100.0);
+    }
+
+    /**
+     * Calculates the total (subtotal + tax - discount).
+     * 
+     * @return Subtotal + Tax - Discount
+     */
+    public double getTotal() {
+        return getSubtotal() + getTax() - getDiscount();
+    }
+
+    /**
+     * Checks if the order is empty (no items).
+     * 
+     * @return true if order has no items, false otherwise
+     */
+    public boolean isEmpty() {
+        return items.isEmpty();
+    }
+
+    /**
+     * Gets the number of items in the order.
+     * Bonus method for convenience.
+     * 
+     * @return Number of items
+     */
+    public int getItemCount() {
+        return items.size();
+    }
+    
+    /**
+     * Gets the total quantity of all products in the order.
+     * Bonus method for reporting.
+     * 
+     * @return Total quantity across all items
+     */
+    public int getTotalQuantity() {
+        int total = 0;
+        for (OrderItem item : items) {
+            total += item.getQuantity();
+        }
+        return total;
+    }
+
+    /**
+     * Gets formatted order date string.
+     * Bonus method for display.
+     * 
+     * @return Formatted date string
+     */
+    public String getFormattedOrderDate() {
+        DateTimeFormatter formatter = 
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        return orderDate.format(formatter);
+    }
+    
+    /**
+     * Removes an item by product ID.
+     * Bonus method for convenience.
+     * 
+     * @param productId ID of product to remove
+     * @return true if item was removed, false if not found
+     */
+    public boolean removeItemByProductId(String productId) {
+        for (OrderItem item : items) {
+            if (item.getProduct().getProductId().equals(productId)) {
+                items.remove(item);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Validation methods
+    private void validateOrderId(String orderId) {
+        if (orderId == null || orderId.isEmpty()) {
+            throw new IllegalArgumentException("Order ID cannot be null or empty");
+        }
+    }
+
+    private void validateCustomer(Customer customer) {
+        if (customer == null) {
+            throw new IllegalArgumentException("Customer cannot be null");
+        }
+    }
+
+    @Override
+    public String toString() {
+        return String.format(
+            "Order{id='%s', customer='%s', items=%d, status=%s, date='%s', total=%.2f}",
+            orderId, customer.getName(), items.size(), status,
+            getFormattedOrderDate(), getTotal());
+    }
 }
