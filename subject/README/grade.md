@@ -12,7 +12,7 @@
 
 Check all that apply:
 
-- [ ] ❌ Repository not named "StoreInventory" → **-10 points**
+- [ ] ❌ Project not named "StoreInventory" → **-10 points**
 - [ ] ❌ Project not submitted on time → **-10 points**
 - [ ] ❌ Did not accept Gitee invitation → **-10 points**
 
@@ -267,9 +267,9 @@ Check all that apply:
 
 **Bonus features implemented:**
 
-- [ ] ******\*\*******\_******\*\******* (+**\_** points)
-- [ ] ******\*\*******\_******\*\******* (+**\_** points)
-- [ ] ******\*\*******\_******\*\******* (+**\_** points)
+- [ ] **\*\***\*\***\*\***\_**\*\***\*\***\*\*** (+**\_** points)
+- [ ] **\*\***\*\***\*\***\_**\*\***\*\***\*\*** (+**\_** points)
+- [ ] **\*\***\*\***\*\***\_**\*\***\*\***\*\*** (+**\_** points)
 
 **Total Bonus Points:** **\_** / 20 (max)
 
