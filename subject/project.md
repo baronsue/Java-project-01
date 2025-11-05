@@ -4,7 +4,7 @@
 
 **DEADLINE**: Friday 7 November 11:42 pm
 
-[INVITATION TO GITEE REPOSITORY]()
+[INVITATION TO GITEE REPOSITORY](https://gitee.com/professor_baptiste/java-project-01/invite_link?invite=6955991ca0cc86b6b524b9da4d402fd9e1130576cb12a753e511b1509403e86e7c15ad7ba9d0c6d7bf94c493d6df8dec)
 
 ---
 
