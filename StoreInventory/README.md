@@ -172,7 +172,7 @@ Test 1: Adding duplicate product ID:
 
 ---
 
-**Author:** [Your Name]  
-**Student ID:** [Your Student ID]  
+**Author:** Baron  
+**Student ID:** 2023905332  
 **Course:** Java Programming  
 **Date:** November 2025
