@@ -1,0 +1,376 @@
+package com.store.services;
+
+import com.store.models.Order;
+import com.store.models.Customer;
+import com.store.models.Product;
+import com.store.models.OrderItem;
+import com.store.utils.ValidationUtils;
+import com.store.utils.PriceCalculator;
+import java.util.List;
+import java.util.ArrayList;
+
+/**
+ * Service class for managing orders.
+ * Coordinates between inventory and customers to process orders.
+ * Handles order creation, processing, cancellation, and queries.
+ * 
+ * @author Student
+ * @version 1.0
+ */
+public class OrderService {
+
+    // Private fields
+    private List<Order> orders;
+    private InventoryService inventoryService;
+    private CustomerService customerService;
+
+    /**
+     * Constructs a new OrderService with references to inventory and customer
+     * services.
+     * 
+     * @param inventoryService Service for managing inventory (cannot be null)
+     * @param customerService  Service for managing customers (cannot be null)
+     * @throws IllegalArgumentException if either service is null
+     */
+    public OrderService(InventoryService inventoryService, CustomerService customerService) {
+        if (!ValidationUtils.isNotNull(inventoryService)) {
+            throw new IllegalArgumentException("InventoryService cannot be null");
+        }
+        if (!ValidationUtils.isNotNull(customerService)) {
+            throw new IllegalArgumentException("CustomerService cannot be null");
+        }
+
+        this.inventoryService = inventoryService;
+        this.customerService = customerService;
+        this.orders = new ArrayList<>();
+    }
+
+    // Order Creation Methods
+
+    /**
+     * Creates a new order for a customer.
+     * 
+     * @param customer Customer placing the order (must exist in customerService)
+     * @return The newly created Order
+     * @throws IllegalArgumentException if customer is null or not registered
+     */
+    public Order createOrder(Customer customer) {
+        if (!ValidationUtils.isNotNull(customer)) {
+            throw new IllegalArgumentException("Customer cannot be null");
+        }
+
+        // Verify customer exists in the system
+        Customer registeredCustomer = customerService.findCustomerById(customer.getCustomerId());
+        if (registeredCustomer == null) {
+            throw new IllegalArgumentException(
+                    "Customer with ID " + customer.getCustomerId() + " is not registered");
+        }
+
+        // Generate order ID
+        String orderId = generateOrderId();
+
+        // Create and add the order
+        Order order = new Order(orderId, customer);
+        orders.add(order);
+
+        return order;
+    }
+
+    /**
+     * Adds a product to an order.
+     * 
+     * @param order    Order to add product to (must exist and be PENDING)
+     * @param product  Product to add (must exist in inventory)
+     * @param quantity Quantity to add (must be > 0 and available in stock)
+     * @throws IllegalArgumentException if validation fails
+     */
+    public void addProductToOrder(Order order, Product product, int quantity) {
+        // Validate order
+        if (!ValidationUtils.isNotNull(order)) {
+            throw new IllegalArgumentException("Order cannot be null");
+        }
+
+        Order existingOrder = findOrderById(order.getOrderId());
+        if (existingOrder == null) {
+            throw new IllegalArgumentException(
+                    "Order with ID " + order.getOrderId() + " does not exist");
+        }
+
+        if (order.getStatus() != Order.OrderStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "Cannot add products to a " + order.getStatus() + " order");
+        }
+
+        // Validate product
+        if (!ValidationUtils.isNotNull(product)) {
+            throw new IllegalArgumentException("Product cannot be null");
+        }
+
+        Product inventoryProduct = inventoryService.findProductById(product.getProductId());
+        if (inventoryProduct == null) {
+            throw new IllegalArgumentException(
+                    "Product with ID " + product.getProductId() + " not found in inventory");
+        }
+
+        // Validate quantity
+        if (!ValidationUtils.isPositiveQuantity(quantity)) {
+            throw new IllegalArgumentException("Quantity must be greater than 0");
+        }
+
+        if (inventoryProduct.getStockQuantity() < quantity) {
+            throw new IllegalArgumentException(
+                    String.format("Insufficient stock for product %s. Available: %d, Requested: %d",
+                            inventoryProduct.getName(), inventoryProduct.getStockQuantity(), quantity));
+        }
+
+        // Create and add the order item
+        OrderItem item = new OrderItem(inventoryProduct, quantity);
+        order.addItem(item);
+    }
+
+    // Order Processing Methods
+
+    /**
+     * Processes an order (completes payment).
+     * Deducts stock, awards loyalty points, and changes status to COMPLETED.
+     * 
+     * @param order Order to process (must be PENDING with items)
+     * @throws IllegalArgumentException if validation fails
+     */
+    public void processOrder(Order order) {
+        // Validate order
+        if (!ValidationUtils.isNotNull(order)) {
+            throw new IllegalArgumentException("Order cannot be null");
+        }
+
+        Order existingOrder = findOrderById(order.getOrderId());
+        if (existingOrder == null) {
+            throw new IllegalArgumentException(
+                    "Order with ID " + order.getOrderId() + " does not exist");
+        }
+
+        if (order.getStatus() != Order.OrderStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "Cannot process a " + order.getStatus() + " order");
+        }
+
+        if (order.getItems().isEmpty()) {
+            throw new IllegalArgumentException("Cannot process an empty order");
+        }
+
+        // Verify stock availability for all items
+        for (OrderItem item : order.getItems()) {
+            Product product = inventoryService.findProductById(item.getProduct().getProductId());
+            if (product == null || product.getStockQuantity() < item.getQuantity()) {
+                throw new IllegalArgumentException(
+                        "Insufficient stock for product: " + item.getProduct().getName());
+            }
+        }
+
+        // Deduct stock for each item
+        for (OrderItem item : order.getItems()) {
+            Product product = inventoryService.findProductById(item.getProduct().getProductId());
+            product.reduceStock(item.getQuantity());
+        }
+
+        // Calculate and award loyalty points
+        int loyaltyPoints = PriceCalculator.calculateLoyaltyPoints(order.getTotal());
+        order.getCustomer().addLoyaltyPoints(loyaltyPoints);
+
+        // Update order status
+        order.setStatus(Order.OrderStatus.COMPLETED);
+    }
+
+    /**
+     * Cancels an order.
+     * Only PENDING orders can be cancelled. Stock is NOT restored.
+     * 
+     * @param order Order to cancel (must be PENDING)
+     * @throws IllegalArgumentException if validation fails
+     */
+    public void cancelOrder(Order order) {
+        // Validate order
+        if (!ValidationUtils.isNotNull(order)) {
+            throw new IllegalArgumentException("Order cannot be null");
+        }
+
+        Order existingOrder = findOrderById(order.getOrderId());
+        if (existingOrder == null) {
+            throw new IllegalArgumentException(
+                    "Order with ID " + order.getOrderId() + " does not exist");
+        }
+
+        if (order.getStatus() != Order.OrderStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "Cannot cancel a " + order.getStatus() + " order");
+        }
+
+        // Update order status
+        order.setStatus(Order.OrderStatus.CANCELLED);
+    }
+
+    // Order Query Methods
+
+    /**
+     * Finds an order by its ID.
+     * 
+     * @param orderId ID of the order to find
+     * @return Order with matching ID, or null if not found
+     */
+    public Order findOrderById(String orderId) {
+        if (ValidationUtils.isNullOrEmpty(orderId)) {
+            return null;
+        }
+
+        for (Order order : orders) {
+            if (order.getOrderId().equals(orderId)) {
+                return order;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Gets all orders for a specific customer.
+     * 
+     * @param customer Customer whose orders to retrieve
+     * @return List of orders for the customer
+     */
+    public List<Order> getOrdersByCustomer(Customer customer) {
+        List<Order> customerOrders = new ArrayList<>();
+
+        if (!ValidationUtils.isNotNull(customer)) {
+            return customerOrders;
+        }
+
+        for (Order order : orders) {
+            if (order.getCustomer().getCustomerId().equals(customer.getCustomerId())) {
+                customerOrders.add(order);
+            }
+        }
+
+        return customerOrders;
+    }
+
+    /**
+     * Gets all orders with a specific status.
+     * 
+     * @param status Order status to filter by
+     * @return List of orders with matching status
+     */
+    public List<Order> getOrdersByStatus(Order.OrderStatus status) {
+        List<Order> statusOrders = new ArrayList<>();
+
+        if (!ValidationUtils.isNotNull(status)) {
+            return statusOrders;
+        }
+
+        for (Order order : orders) {
+            if (order.getStatus() == status) {
+                statusOrders.add(order);
+            }
+        }
+
+        return statusOrders;
+    }
+
+    /**
+     * Gets a copy of all orders in the system.
+     * 
+     * @return New ArrayList containing all orders
+     */
+    public List<Order> getAllOrders() {
+        return new ArrayList<>(orders);
+    }
+
+    // Statistics Methods
+
+    /**
+     * Calculates total revenue from all completed orders.
+     * 
+     * @return Sum of totals for COMPLETED orders
+     */
+    public double getTotalRevenue() {
+        double totalRevenue = 0.0;
+
+        for (Order order : orders) {
+            if (order.getStatus() == Order.OrderStatus.COMPLETED) {
+                totalRevenue += order.getTotal();
+            }
+        }
+
+        return totalRevenue;
+    }
+
+    /**
+     * Gets the count of completed orders.
+     * 
+     * @return Number of COMPLETED orders
+     */
+    public int getTotalCompletedOrders() {
+        int count = 0;
+
+        for (Order order : orders) {
+            if (order.getStatus() == Order.OrderStatus.COMPLETED) {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    // Helper Methods
+
+    /**
+     * Generates a unique order ID.
+     * Format: "O" followed by 3-digit number (e.g., "O001", "O002")
+     * 
+     * @return Generated order ID
+     */
+    private String generateOrderId() {
+        return String.format("O%03d", orders.size() + 1);
+    }
+
+    /**
+     * Gets the total number of orders.
+     * Bonus method for reporting.
+     * 
+     * @return Total order count
+     */
+    public int getOrderCount() {
+        return orders.size();
+    }
+
+    /**
+     * Gets the average order value for completed orders.
+     * Bonus method for analytics.
+     * 
+     * @return Average order value, or 0 if no completed orders
+     */
+    public double getAverageOrderValue() {
+        int completedCount = getTotalCompletedOrders();
+        if (completedCount == 0) {
+            return 0.0;
+        }
+
+        return getTotalRevenue() / completedCount;
+    }
+
+    /**
+     * Gets the most recent orders.
+     * Bonus method for dashboard display.
+     * 
+     * @param limit Maximum number of orders to return
+     * @return List of most recent orders (newest first)
+     */
+    public List<Order> getRecentOrders(int limit) {
+        List<Order> recentOrders = new ArrayList<>();
+
+        // Add orders in reverse order (newest first)
+        for (int i = orders.size() - 1; i >= 0 && recentOrders.size() < limit; i--) {
+            recentOrders.add(orders.get(i));
+        }
+
+        return recentOrders;
+    }
+}
