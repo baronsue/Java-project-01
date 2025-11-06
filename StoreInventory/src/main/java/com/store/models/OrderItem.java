@@ -1,5 +1,7 @@
 package com.store.models;
 
+import com.store.utils.ValidationUtils;
+
 /**
  * Represents a single item in an order.
  * Contains a product and the quantity ordered.
@@ -8,7 +10,7 @@ package com.store.models;
  * @version 1.0
  */
 public class OrderItem {
-    
+
     // Private fields
     private Product product;
     private int quantity;
@@ -16,18 +18,23 @@ public class OrderItem {
     /**
      * Constructs a new OrderItem with specified product and quantity.
      * 
-     * @param product Product being ordered (cannot be null)
+     * @param product  Product being ordered (cannot be null)
      * @param quantity Quantity ordered (must be > 0)
      * @throws IllegalArgumentException if validation fails
      */
     public OrderItem(Product product, int quantity) {
-        validateProduct(product);
-        validateQuantity(quantity);
+        // Validate inputs using ValidationUtils
+        if (!ValidationUtils.isNotNull(product)) {
+            throw new IllegalArgumentException("Product cannot be null");
+        }
+        if (!ValidationUtils.isPositiveQuantity(quantity)) {
+            throw new IllegalArgumentException("Quantity must be greater than 0");
+        }
 
         this.product = product;
         this.quantity = quantity;
     }
-    
+
     // Getters
 
     public Product getProduct() {
@@ -37,10 +44,19 @@ public class OrderItem {
     public int getQuantity() {
         return quantity;
     }
-    
+
     // Setter with validation
+
+    /**
+     * Sets the quantity for this order item.
+     * 
+     * @param quantity New quantity (must be > 0)
+     * @throws IllegalArgumentException if quantity is invalid
+     */
     public void setQuantity(int quantity) {
-        validateQuantity(quantity);
+        if (!ValidationUtils.isPositiveQuantity(quantity)) {
+            throw new IllegalArgumentException("Quantity must be greater than 0");
+        }
         this.quantity = quantity;
     }
 
@@ -62,7 +78,7 @@ public class OrderItem {
     public String getProductName() {
         return product.getName();
     }
-    
+
     /**
      * Gets the product ID in this order item.
      * Convenience method for better readability.
@@ -72,7 +88,7 @@ public class OrderItem {
     public String getProductId() {
         return product.getProductId();
     }
-    
+
     /**
      * Gets the unit price of the product.
      * Convenience method for better readability.
@@ -82,28 +98,14 @@ public class OrderItem {
     public double getUnitPrice() {
         return product.getPrice();
     }
-    
-    // Validation methods
-    private void validateProduct(Product product) {
-        if (product == null) {
-            throw new IllegalArgumentException("Product cannot be null");
-        }
-    }
-    
-    private void validateQuantity(int quantity) {
-        if (quantity <= 0) {
-            throw new IllegalArgumentException(
-                "Quantity must be greater than 0");
-        }
-    }
-    
+
     @Override
     public String toString() {
         return String.format(
-            "OrderItem{product='%s', quantity=%d, subtotal=%.2f}",
-            product.getName(), quantity, getSubtotal());
+                "OrderItem{product='%s', quantity=%d, subtotal=%.2f}",
+                product.getName(), quantity, getSubtotal());
     }
-    
+
     /**
      * Returns a formatted string for display in order details.
      * Bonus method for better output formatting.
@@ -112,6 +114,6 @@ public class OrderItem {
      */
     public String getFormattedDetails() {
         return String.format("  - %s x%d @ $%.2f = $%.2f",
-            product.getName(), quantity, product.getPrice(), getSubtotal());
+                product.getName(), quantity, product.getPrice(), getSubtotal());
     }
 }

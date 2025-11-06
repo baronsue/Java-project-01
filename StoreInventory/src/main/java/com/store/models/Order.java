@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.ArrayList;
+import com.store.utils.ValidationUtils;
+import com.store.utils.PriceCalculator;
 
 /**
  * Represents a customer order in the store system.
@@ -12,9 +14,7 @@ import java.util.ArrayList;
  * @author Baron
  * @version 1.0
  */
-public class Order {  
-    // Tax rate constant
-    private static final double TAX_RATE = 0.10;
+public class Order {
 
     /**
      * Enum representing the possible states of an order.
@@ -36,13 +36,18 @@ public class Order {
      * Constructs a new Order with specified ID and customer.
      * Initializes with empty items list, PENDING status, and current timestamp.
      * 
-     * @param orderId Unique identifier for the order (e.g., "O001")
+     * @param orderId  Unique identifier for the order (e.g., "O001")
      * @param customer Customer who placed the order (cannot be null)
      * @throws IllegalArgumentException if validation fails
      */
     public Order(String orderId, Customer customer) {
-        validateOrderId(orderId);
-        validateCustomer(customer);
+        // Validate inputs using ValidationUtils
+        if (!ValidationUtils.isValidId(orderId)) {
+            throw new IllegalArgumentException("Order ID cannot be null or empty");
+        }
+        if (!ValidationUtils.isNotNull(customer)) {
+            throw new IllegalArgumentException("Customer cannot be null");
+        }
 
         this.orderId = orderId;
         this.customer = customer;
@@ -97,7 +102,7 @@ public class Order {
                     .equals(item.getProduct().getProductId())) {
                 // Update the quantity instead of adding duplicates
                 existingItem.setQuantity(
-                    existingItem.getQuantity() + item.getQuantity());
+                        existingItem.getQuantity() + item.getQuantity());
                 return;
             }
         }
@@ -113,7 +118,7 @@ public class Order {
      */
     public void removeItem(OrderItem item) {
         if (!items.contains(item)) {
-            throw new IllegalArgumentException("Items does not exist in this order");
+            throw new IllegalArgumentException("Item does not exist in this order");
         }
 
         items.remove(item);
@@ -150,29 +155,32 @@ public class Order {
 
     /**
      * Calculates the tax (10% of subtotal).
+     * Uses PriceCalculator for consistent tax calculation.
      * 
      * @return Subtotal * 0.10
      */
     public double getTax() {
-        return getSubtotal() * TAX_RATE;
+        return PriceCalculator.calculateTax(getSubtotal());
     }
 
     /**
      * Calculates the discount (based on customer loyalty points).
+     * Uses PriceCalculator for consistent discount calculation.
      * 
      * @return Subtotal * (customer.getLoyaltyDiscount() / 100.0)
      */
     public double getDiscount() {
-        return getSubtotal() * (customer.getLoyaltyDiscount() / 100.0);
+        return PriceCalculator.calculateDiscount(getSubtotal(), customer.getLoyaltyDiscount());
     }
 
     /**
      * Calculates the total (subtotal + tax - discount).
+     * Uses PriceCalculator for consistent total calculation.
      * 
      * @return Subtotal + Tax - Discount
      */
     public double getTotal() {
-        return getSubtotal() + getTax() - getDiscount();
+        return PriceCalculator.calculateTotal(getSubtotal(), getTax(), getDiscount());
     }
 
     /**
@@ -193,7 +201,7 @@ public class Order {
     public int getItemCount() {
         return items.size();
     }
-    
+
     /**
      * Gets the total quantity of all products in the order.
      * Bonus method for reporting.
@@ -215,11 +223,10 @@ public class Order {
      * @return Formatted date string
      */
     public String getFormattedOrderDate() {
-        DateTimeFormatter formatter = 
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         return orderDate.format(formatter);
     }
-    
+
     /**
      * Removes an item by product ID.
      * Bonus method for convenience.
@@ -237,24 +244,11 @@ public class Order {
         return false;
     }
 
-    // Validation methods
-    private void validateOrderId(String orderId) {
-        if (orderId == null || orderId.isEmpty()) {
-            throw new IllegalArgumentException("Order ID cannot be null or empty");
-        }
-    }
-
-    private void validateCustomer(Customer customer) {
-        if (customer == null) {
-            throw new IllegalArgumentException("Customer cannot be null");
-        }
-    }
-
     @Override
     public String toString() {
         return String.format(
-            "Order{id='%s', customer='%s', items=%d, status=%s, date='%s', total=%.2f}",
-            orderId, customer.getName(), items.size(), status,
-            getFormattedOrderDate(), getTotal());
+                "Order{id='%s', customer='%s', items=%d, status=%s, date='%s', total=%.2f}",
+                orderId, customer.getName(), items.size(), status,
+                getFormattedOrderDate(), getTotal());
     }
 }
