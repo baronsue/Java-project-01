@@ -1,0 +1,12 @@
+StoreInventory/target/
+StoreInventory/target-*/
+*.class
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
