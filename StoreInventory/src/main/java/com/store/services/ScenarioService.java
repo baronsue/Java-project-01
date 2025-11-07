@@ -1,6 +1,10 @@
 package com.store.services;
 
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.store.models.Customer;
 import com.store.models.Order;
@@ -20,35 +24,13 @@ public class ScenarioService {
     private final CustomerService customerService;
     private final OrderService orderService;
 
-    /**
-     * Creates a new {@link ScenarioService} with the required business services.
-     *
-     * @param inventoryService the inventory service instance (must not be null)
-     * @param customerService  the customer service instance (must not be null)
-     * @param orderService     the order service instance (must not be null)
-     * @throws IllegalArgumentException if any dependency is null
-     */
     public ScenarioService(InventoryService inventoryService, CustomerService customerService,
             OrderService orderService) {
-        if (inventoryService == null) {
-            throw new IllegalArgumentException("InventoryService cannot be null");
-        }
-        if (customerService == null) {
-            throw new IllegalArgumentException("CustomerService cannot be null");
-        }
-        if (orderService == null) {
-            throw new IllegalArgumentException("OrderService cannot be null");
-        }
-
-        this.inventoryService = inventoryService;
-        this.customerService = customerService;
-        this.orderService = orderService;
+        this.inventoryService = requireService(inventoryService, "InventoryService");
+        this.customerService = requireService(customerService, "CustomerService");
+        this.orderService = requireService(orderService, "OrderService");
     }
 
-    /**
-     * Executes all demonstration scenarios sequentially, showing the complete
-     * capabilities of the system.
-     */
     public void runAllScenarios() {
         ReportPrinter.printBanner("STORE INVENTORY SYSTEM");
         ReportPrinter.printBlankLine();
@@ -68,357 +50,448 @@ public class ScenarioService {
     }
 
     private void runScenarioAddProducts() {
-        ReportPrinter.printScenarioHeader("📦 SCENARIO 1: ADDING PRODUCTS TO INVENTORY",
-                "--------------------------------------------");
-
-        try {
-            Product laptop = new Product("P001", "Laptop", 1200.00, 15, 20);
-            Product mouse = new Product("P002", "Wireless Mouse", 25.00, 50, 10);
-            Product keyboard = new Product("P003", "Mechanical Keyboard", 75.00, 30, 15);
-            Product monitor = new Product("P004", "4K Monitor", 450.00, 12, 5);
-            Product headphones = new Product("P005", "Bluetooth Headphones", 89.99, 25, 10);
-            Product webcam = new Product("P006", "HD Webcam", 65.00, 8, 10);
-
-            inventoryService.addProduct(laptop);
-            ReportPrinter.printSuccess("Added: Laptop (ID: P001, Price: $1200.00, Stock: 15)");
-
-            inventoryService.addProduct(mouse);
-            ReportPrinter.printSuccess("Added: Wireless Mouse (ID: P002, Price: $25.00, Stock: 50)");
-
-            inventoryService.addProduct(keyboard);
-            ReportPrinter.printSuccess("Added: Mechanical Keyboard (ID: P003, Price: $75.00, Stock: 30)");
-
-            inventoryService.addProduct(monitor);
-            ReportPrinter.printSuccess("Added: 4K Monitor (ID: P004, Price: $450.00, Stock: 12)");
-
-            inventoryService.addProduct(headphones);
-            ReportPrinter.printSuccess("Added: Bluetooth Headphones (ID: P005, Price: $89.99, Stock: 25)");
-
-            inventoryService.addProduct(webcam);
-            ReportPrinter.printSuccess("Added: HD Webcam (ID: P006, Price: $65.00, Stock: 8)");
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Total Products Added: " + inventoryService.getProductCount());
-
-        } catch (Exception e) {
-            ReportPrinter.printError("Error: " + e.getMessage());
-        }
-        ReportPrinter.printBlankLine();
+        runScenario("📦 SCENARIO 1: ADDING PRODUCTS TO INVENTORY",
+                "--------------------------------------------", () -> {
+                    for (Product product : buildInitialProducts()) {
+                        addProductWithLogging(product);
+                    }
+                    ReportPrinter.printBlankLine();
+                    ReportPrinter.printInfo("Total Products Added: " + inventoryService.getProductCount());
+                });
     }
 
     private void runScenarioInventoryStatus() {
-        ReportPrinter.printScenarioHeader("📊 SCENARIO 2: CHECK INVENTORY STATUS",
-                "--------------------------------------");
-
-        try {
-            ReportPrinter.printInfo("Current Inventory:");
-            ReportPrinter.printInfo("-----------------");
-
-            List<Product> allProducts = inventoryService.getAllProducts();
-            for (Product product : allProducts) {
-                ReportPrinter.printf("  • %s: $%.2f (Stock: %d units)%n", product.getName(), product.getPrice(),
-                        product.getStockQuantity());
-            }
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printf("💰 Total Inventory Value: $%.2f%n", inventoryService.getTotalInventoryValue());
-            ReportPrinter.printf("📦 Total Items in Stock: %d%n", inventoryService.getTotalItemCount());
-
-        } catch (Exception e) {
-            ReportPrinter.printError("Error: " + e.getMessage());
-        }
-        ReportPrinter.printBlankLine();
+        runScenario("📊 SCENARIO 2: CHECK INVENTORY STATUS",
+                "--------------------------------------", () -> {
+                    ReportPrinter.printInfo("Current Inventory:");
+                    ReportPrinter.printInfo("-----------------");
+                    printInventoryLines(inventoryService.getAllProducts());
+                    ReportPrinter.printBlankLine();
+                    ReportPrinter.printf("💰 Total Inventory Value: $%.2f%n", inventoryService.getTotalInventoryValue());
+                    ReportPrinter.printf("📦 Total Items in Stock: %d%n", inventoryService.getTotalItemCount());
+                });
     }
 
     private void runScenarioRegisterCustomers() {
-        ReportPrinter.printScenarioHeader("👥 SCENARIO 3: REGISTER CUSTOMERS",
-                "----------------------------------");
-
-        try {
-            Customer alice = new Customer("C001", "Alice Chen", "alice@email.com");
-            Customer bob = new Customer("C002", "Bob Wang", "bob@email.com");
-            Customer charlie = new Customer("C003", "Charlie Davis", "charlie@email.com");
-            Customer diana = new Customer("C004", "Diana Smith", "diana@email.com");
-
-            customerService.registerCustomer(alice);
-            ReportPrinter.printSuccess("Registered: Alice Chen (ID: C001, Email: alice@email.com)");
-
-            customerService.registerCustomer(bob);
-            ReportPrinter.printSuccess("Registered: Bob Wang (ID: C002, Email: bob@email.com)");
-
-            customerService.registerCustomer(charlie);
-            ReportPrinter.printSuccess("Registered: Charlie Davis (ID: C003, Email: charlie@email.com)");
-
-            customerService.registerCustomer(diana);
-            ReportPrinter.printSuccess("Registered: Diana Smith (ID: C004, Email: diana@email.com)");
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Total Customers Registered: " + customerService.getCustomerCount());
-
-        } catch (Exception e) {
-            ReportPrinter.printError("Error: " + e.getMessage());
-        }
-        ReportPrinter.printBlankLine();
+        runScenario("👥 SCENARIO 3: REGISTER CUSTOMERS",
+                "----------------------------------", () -> {
+                    for (Customer customer : buildInitialCustomers()) {
+                        registerCustomerWithLogging(customer);
+                    }
+                    ReportPrinter.printBlankLine();
+                    ReportPrinter.printInfo("Total Customers Registered: " + customerService.getCustomerCount());
+                });
     }
 
     private void runScenarioFirstOrder() {
-        ReportPrinter.printScenarioHeader("🛒 SCENARIO 4: CREATE AND PROCESS FIRST ORDER",
-                "----------------------------------------------");
+        runScenario("🛒 SCENARIO 4: CREATE AND PROCESS FIRST ORDER",
+                "----------------------------------------------", () -> {
+                    Customer customer = requireCustomer("C001");
+                    Product laptop = requireProduct("P001");
+                    Product mouse = requireProduct("P002");
+                    List<Product> products = listOf(laptop, mouse);
+                    Map<String, Integer> stockSnapshot = snapshotStock(products);
 
-        try {
-            Customer alice = customerService.findCustomerById("C001");
-            Product laptop = inventoryService.findProductById("P001");
-            Product mouse = inventoryService.findProductById("P002");
+                    ReportPrinter.printInfo("Initial State:");
+                    printCustomerState(customer);
+                    printProductStock(laptop);
+                    printProductStock(mouse);
 
-            ReportPrinter.printInfo("Initial State:");
-            ReportPrinter.printf("  • Customer: %s (Points: %d, Discount: %.0f%%)%n", alice.getName(),
-                    alice.getLoyaltyPoints(), alice.getLoyaltyDiscount());
-            ReportPrinter.printf("  • Laptop Stock: %d units%n", laptop.getStockQuantity());
-            ReportPrinter.printf("  • Mouse Stock: %d units%n", mouse.getStockQuantity());
+                    Order order = orderService.createOrder(customer);
+                    ReportPrinter.printBlankLine();
+                    ReportPrinter.printSuccess("Created Order #" + order.getOrderId() + " for " + customer.getName());
 
-            Order order1 = orderService.createOrder(alice);
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printSuccess("Created Order #" + order1.getOrderId() + " for " + alice.getName());
+                    addItems(order, listOf(new ItemAddition(laptop, 1), new ItemAddition(mouse, 2)));
+                    ReportPrinter.printBlankLine();
+                    printOrderBreakdown("Order Details (Before Processing):", order, customer.getLoyaltyDiscount());
 
-            orderService.addProductToOrder(order1, laptop, 1);
-            orderService.addProductToOrder(order1, mouse, 2);
-            ReportPrinter.printSuccess("Added 1x Laptop and 2x Mouse to order");
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Order Details (Before Processing):");
-            ReportPrinter.printInfo("-----------------------------------");
-            ReportPrinter.printInfo("Items:");
-            for (OrderItem item : order1.getItems()) {
-                ReportPrinter.printf("  • %s x%d @ $%.2f = $%.2f%n", item.getProduct().getName(), item.getQuantity(),
-                        item.getProduct().getPrice(), item.getSubtotal());
-            }
-            ReportPrinter.printf("Subtotal:     $%.2f%n", order1.getSubtotal());
-            ReportPrinter.printf("Tax (10%%):    $%.2f%n", order1.getTax());
-            ReportPrinter.printf("Discount (%.0f%%): $%.2f%n", alice.getLoyaltyDiscount(), order1.getDiscount());
-            ReportPrinter.printDivider();
-            ReportPrinter.printf("TOTAL:        $%.2f%n", order1.getTotal());
-
-            orderService.processOrder(order1);
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printSuccess("Order processed successfully!");
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Final State:");
-            ReportPrinter.printf("  • Order Status: %s%n", order1.getStatus());
-            ReportPrinter.printf("  • Laptop Stock: %d units (reduced by 1)%n", laptop.getStockQuantity());
-            ReportPrinter.printf("  • Mouse Stock: %d units (reduced by 2)%n", mouse.getStockQuantity());
-            ReportPrinter.printf("  • Alice's Points: %d (earned %d points)%n", alice.getLoyaltyPoints(),
-                    (int) (order1.getTotal() * 0.10));
-
-        } catch (Exception e) {
-            ReportPrinter.printError("Error: " + e.getMessage());
-        }
-        ReportPrinter.printBlankLine();
+                    orderService.processOrder(order);
+                    ReportPrinter.printBlankLine();
+                    ReportPrinter.printSuccess("Order processed successfully!");
+                    ReportPrinter.printBlankLine();
+                    printOrderOutcome(customer, stockSnapshot, order);
+                });
     }
 
     private void runScenarioLowStock() {
-        ReportPrinter.printScenarioHeader("⚠️ SCENARIO 5: CHECK LOW STOCK PRODUCTS",
-                "----------------------------------------");
-
-        try {
-            List<Product> lowStockProducts = inventoryService.getLowStockProducts();
-
-            if (lowStockProducts.isEmpty()) {
-                ReportPrinter.printSuccess("All products have sufficient stock!");
-            } else {
-                ReportPrinter.printInfo("Products Low on Stock:");
-                ReportPrinter.printInfo("----------------------");
-                for (Product product : lowStockProducts) {
-                    ReportPrinter.printWarning(String.format("%s: %d units (threshold: %d)", product.getName(),
-                            product.getStockQuantity(), product.getLowStockThreshold()));
-                }
-            }
-
-            List<Product> outOfStock = inventoryService.getOutOfStockProducts();
-            if (!outOfStock.isEmpty()) {
-                ReportPrinter.printBlankLine();
-                ReportPrinter.printInfo("Out of Stock:");
-                for (Product product : outOfStock) {
-                    ReportPrinter.printInfo("  ❌ " + product.getName());
-                }
-            }
-
-        } catch (Exception e) {
-            ReportPrinter.printError("Error: " + e.getMessage());
-        }
-        ReportPrinter.printBlankLine();
+        runScenario("⚠️ SCENARIO 5: CHECK LOW STOCK PRODUCTS",
+                "----------------------------------------", () -> {
+                    List<Product> lowStockProducts = inventoryService.getLowStockProducts();
+                    if (lowStockProducts.isEmpty()) {
+                        ReportPrinter.printSuccess("All products have sufficient stock!");
+                    } else {
+                        ReportPrinter.printInfo("Products Low on Stock:");
+                        ReportPrinter.printInfo("----------------------");
+                        for (Product product : lowStockProducts) {
+                            ReportPrinter.printWarning(String.format("%s: %d units (threshold: %d)",
+                                    product.getName(), product.getStockQuantity(), product.getLowStockThreshold()));
+                        }
+                    }
+                    printOutOfStockProducts();
+                });
     }
 
     private void runScenarioOrderWithDiscount() {
-        ReportPrinter.printScenarioHeader("💳 SCENARIO 6: ORDER WITH LOYALTY DISCOUNT",
-                "-------------------------------------------");
+        runScenario("💳 SCENARIO 6: ORDER WITH LOYALTY DISCOUNT",
+                "-------------------------------------------", () -> {
+                    Customer customer = requireCustomer("C001");
+                    Product keyboard = requireProduct("P003");
+                    Product headphones = requireProduct("P005");
+                    List<Product> products = listOf(keyboard, headphones);
+                    Map<String, Integer> stockSnapshot = snapshotStock(products);
 
-        try {
-            Customer alice = customerService.findCustomerById("C001");
-            Product keyboard = inventoryService.findProductById("P003");
-            Product headphones = inventoryService.findProductById("P005");
+                    printCustomerLoyaltySummary(customer);
 
-            ReportPrinter.printf("Customer: %s%n", alice.getName());
-            ReportPrinter.printf("Current Points: %d%n", alice.getLoyaltyPoints());
-            ReportPrinter.printf("Loyalty Tier: %s%n", alice.getLoyaltyTier());
-            ReportPrinter.printf("Discount Rate: %.0f%%%n", alice.getLoyaltyDiscount());
+                    Order order = orderService.createOrder(customer);
+                    addItems(order, listOf(new ItemAddition(keyboard, 1), new ItemAddition(headphones, 1)));
+                    ReportPrinter.printBlankLine();
+                    ReportPrinter.printInfo("Price Calculation:");
+                    printOrderTotals(order, order.getAppliedDiscountRate());
 
-            Order order2 = orderService.createOrder(alice);
-            orderService.addProductToOrder(order2, keyboard, 1);
-            orderService.addProductToOrder(order2, headphones, 1);
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printSuccess("Created Order #" + order2.getOrderId());
-            ReportPrinter.printInfo("Items: 1x Keyboard, 1x Headphones");
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Price Calculation:");
-            ReportPrinter.printf("  Subtotal:     $%.2f%n", order2.getSubtotal());
-            ReportPrinter.printf("  Tax (10%%):    $%.2f%n", order2.getTax());
-            ReportPrinter.printf("  Discount (%.0f%%): -$%.2f ← Loyalty Discount Applied!%n",
-                    alice.getLoyaltyDiscount(), order2.getDiscount());
-            ReportPrinter.printInfo("  ─────────────────────────");
-            ReportPrinter.printf("  TOTAL:        $%.2f%n", order2.getTotal());
-
-            orderService.processOrder(order2);
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printSuccess("Order processed with discount!");
-
-            ReportPrinter.printf("Alice's New Points: %d (earned %d more points)%n", alice.getLoyaltyPoints(),
-                    (int) (order2.getTotal() * 0.10));
-
-        } catch (Exception e) {
-            ReportPrinter.printError("Error: " + e.getMessage());
-        }
-        ReportPrinter.printBlankLine();
+                    orderService.processOrder(order);
+                    ReportPrinter.printBlankLine();
+                    ReportPrinter.printSuccess("Order processed with discount!");
+                    printOrderOutcome(customer, stockSnapshot, order);
+                });
     }
 
     private void runScenarioSearchOperations() {
-        ReportPrinter.printScenarioHeader("🔍 SCENARIO 7: FIND PRODUCTS AND CUSTOMERS",
-                "-------------------------------------------");
+        runScenario("🔍 SCENARIO 7: FIND PRODUCTS AND CUSTOMERS",
+                "-------------------------------------------", () -> {
+                    ReportPrinter.printInfo("Finding Product by ID (P003):");
+                    printProductResult(inventoryService.findProductById("P003"));
+                    ReportPrinter.printBlankLine();
 
-        try {
-            ReportPrinter.printInfo("Finding Product by ID (P003):");
-            Product found = inventoryService.findProductById("P003");
-            if (found != null) {
-                ReportPrinter.printInfo(String.format("  ✅ Found: %s - $%.2f", found.getName(), found.getPrice()));
-            }
+                    ReportPrinter.printInfo("Finding Products containing 'Mouse':");
+                    printProductList(inventoryService.findProductsByName("Mouse"));
+                    ReportPrinter.printBlankLine();
 
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Finding Products containing 'Mouse':");
-            List<Product> products = inventoryService.findProductsByName("Mouse");
-            for (Product product : products) {
-                ReportPrinter.printInfo("  ✅ Found: " + product.getName());
-            }
+                    ReportPrinter.printInfo("Finding Customer by Email (bob@email.com):");
+                    printCustomerResult(customerService.findCustomerByEmail("bob@email.com"));
+                    ReportPrinter.printBlankLine();
 
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Finding Customer by Email (bob@email.com):");
-            Customer foundCustomer = customerService.findCustomerByEmail("bob@email.com");
-            if (foundCustomer != null) {
-                ReportPrinter.printInfo(String.format("  ✅ Found: %s (ID: %s)",
-                        foundCustomer.getName(), foundCustomer.getCustomerId()));
-            }
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Finding Customers containing 'Smith':");
-            List<Customer> customers = customerService.findCustomersByName("Smith");
-            for (Customer customer : customers) {
-                ReportPrinter.printInfo("  ✅ Found: " + customer.getName());
-            }
-
-        } catch (Exception e) {
-            ReportPrinter.printError("Error: " + e.getMessage());
-        }
-        ReportPrinter.printBlankLine();
+                    ReportPrinter.printInfo("Finding Customers containing 'Smith':");
+                    printCustomerList(customerService.findCustomersByName("Smith"));
+                });
     }
 
     private void runScenarioStatistics() {
-        ReportPrinter.printScenarioHeader("📈 SCENARIO 8: ORDER STATISTICS",
-                "--------------------------------");
+        runScenario("📈 SCENARIO 8: ORDER STATISTICS",
+                "--------------------------------", () -> {
+                    ReportPrinter.printInfo("Revenue Statistics:");
+                    ReportPrinter.printf("  💰 Total Revenue: $%.2f%n", orderService.getTotalRevenue());
+                    ReportPrinter.printf("  📦 Completed Orders: %d%n", orderService.getTotalCompletedOrders());
+                    ReportPrinter.printf("  📊 Average Order Value: $%.2f%n", orderService.getAverageOrderValue());
+                    printMonthlyRevenueSummary();
 
+                    Customer customer = requireCustomer("C001");
+                    printCustomerOrderHistory(customer);
+                    printCustomersByTier();
+                });
+    }
+
+    private void runBonusErrorHandling() {
+        runScenario("🔴 BONUS: ERROR HANDLING DEMONSTRATIONS",
+                "----------------------------------------", () -> {
+                    expectFailure("Test 1: Adding duplicate product ID", this::attemptDuplicateProductAddition);
+                    expectFailure("Test 2: Ordering more than available stock", this::attemptOversizedOrder);
+                    expectFailure("Test 3: Processing empty order", this::attemptProcessEmptyOrder);
+                    expectFailure("Test 4: Cancelling completed order", this::attemptCancelCompletedOrder);
+                    ReportPrinter.printBlankLine();
+                    ReportPrinter.printSuccess("All error handling tests passed!");
+                });
+    }
+
+    private void runScenario(String title, String underline, Runnable body) {
+        ReportPrinter.printScenarioHeader(title, underline);
         try {
-            ReportPrinter.printInfo("Revenue Statistics:");
-            ReportPrinter.printf("  💰 Total Revenue: $%.2f%n", orderService.getTotalRevenue());
-            ReportPrinter.printf("  📦 Completed Orders: %d%n", orderService.getTotalCompletedOrders());
-            ReportPrinter.printf("  📊 Average Order Value: $%.2f%n", orderService.getAverageOrderValue());
-
-            Customer alice = customerService.findCustomerById("C001");
-            List<Order> aliceOrders = orderService.getOrdersByCustomer(alice);
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printf("Order History for %s:%n", alice.getName());
-            ReportPrinter.printInfo("-------------------------");
-            for (Order order : aliceOrders) {
-                ReportPrinter.printf("  • Order #%s - Status: %s - Total: $%.2f%n", order.getOrderId(),
-                        order.getStatus(),
-                        order.getTotal());
-            }
-
-            ReportPrinter.printBlankLine();
-            ReportPrinter.printInfo("Customers by Loyalty Tier:");
-            ReportPrinter.printInfo("--------------------------");
-            ReportPrinter.printf("  🥉 Bronze: %d customers%n",
-                    customerService.getCustomersByTier("Bronze").size());
-            ReportPrinter.printf("  🥈 Silver: %d customers%n",
-                    customerService.getCustomersByTier("Silver").size());
-            ReportPrinter.printf("  🥇 Gold: %d customers%n",
-                    customerService.getCustomersByTier("Gold").size());
-            ReportPrinter.printf("  💎 Platinum: %d customers%n",
-                    customerService.getCustomersByTier("Platinum").size());
-
+            body.run();
         } catch (Exception e) {
             ReportPrinter.printError("Error: " + e.getMessage());
         }
         ReportPrinter.printBlankLine();
     }
 
-    private void runBonusErrorHandling() {
-        ReportPrinter.printScenarioHeader("🔴 BONUS: ERROR HANDLING DEMONSTRATIONS",
-                "----------------------------------------");
+    private List<Product> buildInitialProducts() {
+        List<Product> products = new ArrayList<>();
+        products.add(new Product("P001", "Laptop", 1200.00, 15, 20));
+        products.add(new Product("P002", "Wireless Mouse", 25.00, 50, 10));
+        products.add(new Product("P003", "Mechanical Keyboard", 75.00, 30, 15));
+        products.add(new Product("P004", "4K Monitor", 450.00, 12, 5));
+        products.add(new Product("P005", "Bluetooth Headphones", 89.99, 25, 10));
+        products.add(new Product("P006", "HD Webcam", 65.00, 8, 10));
+        return products;
+    }
 
-        ReportPrinter.printInfo("Test 1: Adding duplicate product ID:");
+    private List<Customer> buildInitialCustomers() {
+        List<Customer> customers = new ArrayList<>();
+        customers.add(new Customer("C001", "Alice Chen", "alice@email.com"));
+        customers.add(new Customer("C002", "Bob Wang", "bob@email.com"));
+        customers.add(new Customer("C003", "Charlie Davis", "charlie@email.com"));
+        customers.add(new Customer("C004", "Diana Smith", "diana@email.com"));
+        return customers;
+    }
+
+    private void addProductWithLogging(Product product) {
+        inventoryService.addProduct(product);
+        ReportPrinter.printSuccess(String.format("Added: %s (ID: %s, Price: $%.2f, Stock: %d)",
+                product.getName(), product.getProductId(), product.getPrice(), product.getStockQuantity()));
+    }
+
+    private void registerCustomerWithLogging(Customer customer) {
+        customerService.registerCustomer(customer);
+        ReportPrinter.printSuccess(String.format("Registered: %s (ID: %s, Email: %s)",
+                customer.getName(), customer.getCustomerId(), customer.getEmail()));
+    }
+
+    private void printInventoryLines(List<Product> products) {
+        for (Product product : products) {
+            ReportPrinter.printf("  • %s: $%.2f (Stock: %d units)%n",
+                    product.getName(), product.getPrice(), product.getStockQuantity());
+        }
+    }
+
+    private Customer requireCustomer(String customerId) {
+        Customer customer = customerService.findCustomerById(customerId);
+        if (customer == null) {
+            throw new IllegalArgumentException("Customer with ID " + customerId + " not found");
+        }
+        return customer;
+    }
+
+    private Product requireProduct(String productId) {
+        Product product = inventoryService.findProductById(productId);
+        if (product == null) {
+            throw new IllegalArgumentException("Product with ID " + productId + " not found");
+        }
+        return product;
+    }
+
+    private Map<String, Integer> snapshotStock(List<Product> products) {
+        Map<String, Integer> snapshot = new HashMap<>();
+        for (Product product : products) {
+            snapshot.put(product.getProductId(), product.getStockQuantity());
+        }
+        return snapshot;
+    }
+
+    private void printCustomerState(Customer customer) {
+        ReportPrinter.printf("  • Customer: %s (Points: %d, Discount: %.0f%%)%n",
+                customer.getName(), customer.getLoyaltyPoints(), customer.getLoyaltyDiscount());
+    }
+
+    private void printProductStock(Product product) {
+        ReportPrinter.printf("  • %s Stock: %d units%n", product.getName(), product.getStockQuantity());
+    }
+
+    private void addItems(Order order, List<ItemAddition> additions) {
+        for (ItemAddition addition : additions) {
+            orderService.addProductToOrder(order, addition.getProduct(), addition.getQuantity());
+            ReportPrinter.printSuccess(String.format("Added %dx %s to order",
+                    addition.getQuantity(), addition.getProduct().getName()));
+        }
+    }
+
+    private void printOrderBreakdown(String title, Order order, double discountRate) {
+        ReportPrinter.printInfo(title);
+        ReportPrinter.printInfo("-----------------------------------");
+        ReportPrinter.printInfo("Items:");
+        printOrderItems(order.getItems());
+        printOrderTotals(order, discountRate);
+    }
+
+    private void printOrderItems(List<OrderItem> items) {
+        for (OrderItem item : items) {
+            ReportPrinter.printf("  • %s x%d @ $%.2f = $%.2f%n",
+                    item.getProduct().getName(), item.getQuantity(), item.getProduct().getPrice(), item.getSubtotal());
+        }
+    }
+
+    private void printOrderTotals(Order order, double discountRate) {
+        ReportPrinter.printf("  Subtotal:     $%.2f%n", order.getSubtotal());
+        ReportPrinter.printf("  Tax (10%%):    $%.2f%n", order.getTax());
+        ReportPrinter.printf("  Discount (%.0f%%): -$%.2f%n", discountRate, order.getDiscount());
+        ReportPrinter.printDivider();
+        ReportPrinter.printf("  TOTAL:        $%.2f%n", order.getTotal());
+    }
+
+    private void printOrderOutcome(Customer customer, Map<String, Integer> initialStock, Order order) {
+        ReportPrinter.printInfo("Final State:");
+        ReportPrinter.printf("  • Order Status: %s%n", order.getStatus());
+        for (Map.Entry<String, Integer> entry : initialStock.entrySet()) {
+            Product product = requireProduct(entry.getKey());
+            int currentStock = product.getStockQuantity();
+            int reduced = entry.getValue() - currentStock;
+            ReportPrinter.printf("  • %s Stock: %d units (reduced by %d)%n",
+                    product.getName(), currentStock, reduced);
+        }
+        ReportPrinter.printf("  • %s's Points: %d (earned %d points)%n",
+                customer.getName(), customer.getLoyaltyPoints(), order.getEarnedPoints());
+    }
+
+    private void printCustomerLoyaltySummary(Customer customer) {
+        ReportPrinter.printf("Customer: %s%n", customer.getName());
+        ReportPrinter.printf("Current Points: %d%n", customer.getLoyaltyPoints());
+        ReportPrinter.printf("Loyalty Tier: %s%n", customer.getLoyaltyTier());
+        ReportPrinter.printf("Discount Rate: %.0f%%%n", customer.getLoyaltyDiscount());
+    }
+
+    private void printOutOfStockProducts() {
+        List<Product> outOfStock = inventoryService.getOutOfStockProducts();
+        if (outOfStock.isEmpty()) {
+            return;
+        }
+        ReportPrinter.printBlankLine();
+        ReportPrinter.printInfo("Out of Stock:");
+        for (Product product : outOfStock) {
+            ReportPrinter.printInfo("  ❌ " + product.getName());
+        }
+    }
+
+    private void printProductResult(Product product) {
+        if (product != null) {
+            ReportPrinter.printInfo(String.format("  ✅ Found: %s - $%.2f",
+                    product.getName(), product.getPrice()));
+        } else {
+            ReportPrinter.printInfo("  ❌ Not found");
+        }
+    }
+
+    private void printProductList(List<Product> products) {
+        if (products.isEmpty()) {
+            ReportPrinter.printInfo("  ❌ No matches");
+            return;
+        }
+        for (Product product : products) {
+            ReportPrinter.printInfo("  ✅ Found: " + product.getName());
+        }
+    }
+
+    private void printCustomerResult(Customer customer) {
+        if (customer != null) {
+            ReportPrinter.printInfo(String.format("  ✅ Found: %s (ID: %s)",
+                    customer.getName(), customer.getCustomerId()));
+        } else {
+            ReportPrinter.printInfo("  ❌ Not found");
+        }
+    }
+
+    private void printCustomerList(List<Customer> customers) {
+        if (customers.isEmpty()) {
+            ReportPrinter.printInfo("  ❌ No matches");
+            return;
+        }
+        for (Customer customer : customers) {
+            ReportPrinter.printInfo("  ✅ Found: " + customer.getName());
+        }
+    }
+
+    private void printMonthlyRevenueSummary() {
+        Map<YearMonth, Double> summary = orderService.getMonthlyRevenueSummary();
+        if (summary.isEmpty()) {
+            return;
+        }
+        ReportPrinter.printBlankLine();
+        ReportPrinter.printInfo("Monthly Revenue:");
+        for (Map.Entry<YearMonth, Double> entry : summary.entrySet()) {
+            YearMonth period = entry.getKey();
+            ReportPrinter.printf("  • %d-%02d: $%.2f%n",
+                    period.getYear(), period.getMonthValue(), entry.getValue());
+        }
+    }
+
+    private void printCustomerOrderHistory(Customer customer) {
+        ReportPrinter.printBlankLine();
+        ReportPrinter.printf("Order History for %s:%n", customer.getName());
+        ReportPrinter.printInfo("-------------------------");
+        for (Order order : orderService.getOrdersByCustomer(customer)) {
+            ReportPrinter.printf("  • Order #%s - Status: %s - Total: $%.2f%n",
+                    order.getOrderId(), order.getStatus(), order.getTotal());
+        }
+    }
+
+    private void printCustomersByTier() {
+        ReportPrinter.printBlankLine();
+        ReportPrinter.printInfo("Customers by Loyalty Tier:");
+        ReportPrinter.printInfo("--------------------------");
+        ReportPrinter.printf("  🥉 Bronze: %d customers%n",
+                customerService.getCustomersByTier("Bronze").size());
+        ReportPrinter.printf("  🥈 Silver: %d customers%n",
+                customerService.getCustomersByTier("Silver").size());
+        ReportPrinter.printf("  🥇 Gold: %d customers%n",
+                customerService.getCustomersByTier("Gold").size());
+        ReportPrinter.printf("  💎 Platinum: %d customers%n",
+                customerService.getCustomersByTier("Platinum").size());
+    }
+
+    private void expectFailure(String description, Runnable action) {
+        ReportPrinter.printInfo(description + ":");
         try {
-            Product duplicate = new Product("P001", "Another Laptop", 999.99, 5, 3);
-            inventoryService.addProduct(duplicate);
+            action.run();
             ReportPrinter.printInfo("  ❌ Should have thrown exception!");
         } catch (IllegalArgumentException e) {
             ReportPrinter.printInfo("  ✅ Correctly prevented: " + e.getMessage());
         }
+    }
 
-        ReportPrinter.printBlankLine();
-        ReportPrinter.printInfo("Test 2: Ordering more than available stock:");
-        try {
-            Customer bob = customerService.findCustomerById("C002");
-            Product webcam = inventoryService.findProductById("P006");
-            Order order = orderService.createOrder(bob);
-            orderService.addProductToOrder(order, webcam, 100);
-            ReportPrinter.printInfo("  ❌ Should have thrown exception!");
-        } catch (IllegalArgumentException e) {
-            ReportPrinter.printInfo("  ✅ Correctly prevented: " + e.getMessage());
+    private void attemptDuplicateProductAddition() {
+        Product duplicate = new Product("P001", "Another Laptop", 999.99, 5, 3);
+        inventoryService.addProduct(duplicate);
+    }
+
+    private void attemptOversizedOrder() {
+        Customer customer = requireCustomer("C002");
+        Product product = requireProduct("P006");
+        Order order = orderService.createOrder(customer);
+        orderService.addProductToOrder(order, product, product.getStockQuantity() + 100);
+    }
+
+    private void attemptProcessEmptyOrder() {
+        Customer customer = requireCustomer("C003");
+        Order emptyOrder = orderService.createOrder(customer);
+        orderService.processOrder(emptyOrder);
+    }
+
+    private void attemptCancelCompletedOrder() {
+        Order order = orderService.findOrderById("O001");
+        if (order == null) {
+            throw new IllegalArgumentException("Order O001 not found");
+        }
+        orderService.cancelOrder(order);
+    }
+
+    private <T> T requireService(T service, String name) {
+        if (service == null) {
+            throw new IllegalArgumentException(name + " cannot be null");
+        }
+        return service;
+    }
+
+    @SafeVarargs
+    private final <T> List<T> listOf(T... items) {
+        List<T> list = new ArrayList<>();
+        for (T item : items) {
+            list.add(item);
+        }
+        return list;
+    }
+
+    private static final class ItemAddition {
+        private final Product product;
+        private final int quantity;
+
+        ItemAddition(Product product, int quantity) {
+            this.product = product;
+            this.quantity = quantity;
         }
 
-        ReportPrinter.printBlankLine();
-        ReportPrinter.printInfo("Test 3: Processing empty order:");
-        try {
-            Customer charlie = customerService.findCustomerById("C003");
-            Order emptyOrder = orderService.createOrder(charlie);
-            orderService.processOrder(emptyOrder);
-            ReportPrinter.printInfo("  ❌ Should have thrown exception!");
-        } catch (IllegalArgumentException e) {
-            ReportPrinter.printInfo("  ✅ Correctly prevented: " + e.getMessage());
+        Product getProduct() {
+            return product;
         }
 
-        ReportPrinter.printBlankLine();
-        ReportPrinter.printInfo("Test 4: Cancelling completed order:");
-        try {
-            Order completedOrder = orderService.findOrderById("O001");
-            orderService.cancelOrder(completedOrder);
-            ReportPrinter.printInfo("  ❌ Should have thrown exception!");
-        } catch (IllegalArgumentException e) {
-            ReportPrinter.printInfo("  ✅ Correctly prevented: " + e.getMessage());
+        int getQuantity() {
+            return quantity;
         }
-
-        ReportPrinter.printBlankLine();
-        ReportPrinter.printSuccess("All error handling tests passed!");
     }
 }
+
