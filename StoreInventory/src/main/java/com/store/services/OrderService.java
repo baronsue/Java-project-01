@@ -6,8 +6,12 @@ import com.store.models.Product;
 import com.store.models.OrderItem;
 import com.store.utils.ValidationUtils;
 import com.store.utils.PriceCalculator;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Service class for managing orders.
@@ -55,24 +59,9 @@ public class OrderService {
      * @throws IllegalArgumentException if customer is null or not registered
      */
     public Order createOrder(Customer customer) {
-        if (!ValidationUtils.isNotNull(customer)) {
-            throw new IllegalArgumentException("Customer cannot be null");
-        }
-
-        // Verify customer exists in the system
-        Customer registeredCustomer = customerService.findCustomerById(customer.getCustomerId());
-        if (registeredCustomer == null) {
-            throw new IllegalArgumentException(
-                    "Customer with ID " + customer.getCustomerId() + " is not registered");
-        }
-
-        // Generate order ID
-        String orderId = generateOrderId();
-
-        // Create and add the order
-        Order order = new Order(orderId, customer);
+        Customer registeredCustomer = requireRegisteredCustomer(customer);
+        Order order = new Order(generateOrderId(), registeredCustomer);
         orders.add(order);
-
         return order;
     }
 
@@ -85,47 +74,10 @@ public class OrderService {
      * @throws IllegalArgumentException if validation fails
      */
     public void addProductToOrder(Order order, Product product, int quantity) {
-        // Validate order
-        if (!ValidationUtils.isNotNull(order)) {
-            throw new IllegalArgumentException("Order cannot be null");
-        }
-
-        Order existingOrder = findOrderById(order.getOrderId());
-        if (existingOrder == null) {
-            throw new IllegalArgumentException(
-                    "Order with ID " + order.getOrderId() + " does not exist");
-        }
-
-        if (order.getStatus() != Order.OrderStatus.PENDING) {
-            throw new IllegalArgumentException(
-                    "Cannot add products to a " + order.getStatus() + " order");
-        }
-
-        // Validate product
-        if (!ValidationUtils.isNotNull(product)) {
-            throw new IllegalArgumentException("Product cannot be null");
-        }
-
-        Product inventoryProduct = inventoryService.findProductById(product.getProductId());
-        if (inventoryProduct == null) {
-            throw new IllegalArgumentException(
-                    "Product with ID " + product.getProductId() + " not found in inventory");
-        }
-
-        // Validate quantity
-        if (!ValidationUtils.isPositiveQuantity(quantity)) {
-            throw new IllegalArgumentException("Quantity must be greater than 0");
-        }
-
-        if (inventoryProduct.getStockQuantity() < quantity) {
-            throw new IllegalArgumentException(
-                    String.format("Insufficient stock for product %s. Available: %d, Requested: %d",
-                            inventoryProduct.getName(), inventoryProduct.getStockQuantity(), quantity));
-        }
-
-        // Create and add the order item
-        OrderItem item = new OrderItem(inventoryProduct, quantity);
-        order.addItem(item);
+        Order pendingOrder = requirePendingOrder(order, "add products to");
+        Product inventoryProduct = requireInventoryProduct(product);
+        validateQuantityAvailability(inventoryProduct, quantity);
+        pendingOrder.addItem(new OrderItem(inventoryProduct, quantity));
     }
 
     // Order Processing Methods
@@ -138,47 +90,22 @@ public class OrderService {
      * @throws IllegalArgumentException if validation fails
      */
     public void processOrder(Order order) {
-        // Validate order
-        if (!ValidationUtils.isNotNull(order)) {
-            throw new IllegalArgumentException("Order cannot be null");
-        }
+        Order pendingOrder = requirePendingOrder(order, "process");
+        ensureOrderHasItems(pendingOrder);
+        ensureSufficientStock(pendingOrder);
 
-        Order existingOrder = findOrderById(order.getOrderId());
-        if (existingOrder == null) {
-            throw new IllegalArgumentException(
-                    "Order with ID " + order.getOrderId() + " does not exist");
-        }
+        double subtotal = pendingOrder.getSubtotal();
+        double tax = pendingOrder.getTax();
+        double discount = pendingOrder.getDiscount();
+        double total = pendingOrder.getTotal();
+        double discountRate = pendingOrder.getAppliedDiscountRate();
+        int earnedPoints = PriceCalculator.calculateLoyaltyPoints(total);
 
-        if (order.getStatus() != Order.OrderStatus.PENDING) {
-            throw new IllegalArgumentException(
-                    "Cannot process a " + order.getStatus() + " order");
-        }
-
-        if (order.getItems().isEmpty()) {
-            throw new IllegalArgumentException("Cannot process an empty order");
-        }
-
-        // Verify stock availability for all items
-        for (OrderItem item : order.getItems()) {
-            Product product = inventoryService.findProductById(item.getProduct().getProductId());
-            if (product == null || product.getStockQuantity() < item.getQuantity()) {
-                throw new IllegalArgumentException(
-                        "Insufficient stock for product: " + item.getProduct().getName());
-            }
-        }
-
-        // Deduct stock for each item
-        for (OrderItem item : order.getItems()) {
-            Product product = inventoryService.findProductById(item.getProduct().getProductId());
-            product.reduceStock(item.getQuantity());
-        }
-
-        // Calculate and award loyalty points
-        int loyaltyPoints = PriceCalculator.calculateLoyaltyPoints(order.getTotal());
-        order.getCustomer().addLoyaltyPoints(loyaltyPoints);
-
-        // Update order status
-        order.setStatus(Order.OrderStatus.COMPLETED);
+        deductStock(pendingOrder);
+        pendingOrder.getCustomer().addLoyaltyPoints(earnedPoints);
+        pendingOrder.setStatus(Order.OrderStatus.COMPLETED);
+        pendingOrder.freezeTotals(subtotal, tax, discount, total, discountRate,
+                earnedPoints, LocalDateTime.now());
     }
 
     /**
@@ -189,24 +116,8 @@ public class OrderService {
      * @throws IllegalArgumentException if validation fails
      */
     public void cancelOrder(Order order) {
-        // Validate order
-        if (!ValidationUtils.isNotNull(order)) {
-            throw new IllegalArgumentException("Order cannot be null");
-        }
-
-        Order existingOrder = findOrderById(order.getOrderId());
-        if (existingOrder == null) {
-            throw new IllegalArgumentException(
-                    "Order with ID " + order.getOrderId() + " does not exist");
-        }
-
-        if (order.getStatus() != Order.OrderStatus.PENDING) {
-            throw new IllegalArgumentException(
-                    "Cannot cancel a " + order.getStatus() + " order");
-        }
-
-        // Update order status
-        order.setStatus(Order.OrderStatus.CANCELLED);
+        Order pendingOrder = requirePendingOrder(order, "cancel");
+        pendingOrder.setStatus(Order.OrderStatus.CANCELLED);
     }
 
     // Order Query Methods
@@ -303,6 +214,55 @@ public class OrderService {
     }
 
     /**
+     * Calculates revenue grouped by completion month.
+     *
+     * @return map of YearMonth to revenue totals
+     */
+    public Map<YearMonth, Double> getMonthlyRevenueSummary() {
+        Map<YearMonth, Double> revenueByMonth = new TreeMap<>();
+
+        for (Order order : orders) {
+            if (order.getStatus() != Order.OrderStatus.COMPLETED) {
+                continue;
+            }
+
+            LocalDateTime completionDate = order.getCompletionDate();
+            if (completionDate == null) {
+                continue;
+            }
+
+            YearMonth period = YearMonth.from(completionDate);
+            revenueByMonth.merge(period, order.getTotal(), Double::sum);
+        }
+
+        return revenueByMonth;
+    }
+
+    /**
+     * Gets revenue for a specific month.
+     *
+     * @param period {@link YearMonth} to query
+     * @return revenue for the given month, or 0 if none
+     */
+    public double getMonthlyRevenue(YearMonth period) {
+        if (period == null) {
+            return 0.0;
+        }
+        return getMonthlyRevenueSummary().getOrDefault(period, 0.0);
+    }
+
+    /**
+     * Gets revenue for a specific month in a year.
+     *
+     * @param year  the year of interest
+     * @param month the month of interest (1-12)
+     * @return revenue for the given month, or 0 if none
+     */
+    public double getMonthlyRevenue(int year, int month) {
+        return getMonthlyRevenue(YearMonth.of(year, month));
+    }
+
+    /**
      * Gets the count of completed orders.
      * 
      * @return Number of COMPLETED orders
@@ -329,6 +289,91 @@ public class OrderService {
      */
     private String generateOrderId() {
         return String.format("O%03d", orders.size() + 1);
+    }
+
+    private Customer requireRegisteredCustomer(Customer customer) {
+        if (!ValidationUtils.isNotNull(customer)) {
+            throw new IllegalArgumentException("Customer cannot be null");
+        }
+
+        Customer registeredCustomer = customerService.findCustomerById(customer.getCustomerId());
+        if (registeredCustomer == null) {
+            throw new IllegalArgumentException(
+                    "Customer with ID " + customer.getCustomerId() + " is not registered");
+        }
+        return registeredCustomer;
+    }
+
+    private Order requireTrackedOrder(Order order) {
+        if (!ValidationUtils.isNotNull(order)) {
+            throw new IllegalArgumentException("Order cannot be null");
+        }
+
+        Order existingOrder = findOrderById(order.getOrderId());
+        if (existingOrder == null) {
+            throw new IllegalArgumentException(
+                    "Order with ID " + order.getOrderId() + " does not exist");
+        }
+        return existingOrder;
+    }
+
+    private Order requirePendingOrder(Order order, String action) {
+        Order existingOrder = requireTrackedOrder(order);
+        if (existingOrder.getStatus() != Order.OrderStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    String.format("Cannot %s a %s order", action, existingOrder.getStatus()));
+        }
+        return existingOrder;
+    }
+
+    private Product requireInventoryProduct(Product product) {
+        if (!ValidationUtils.isNotNull(product)) {
+            throw new IllegalArgumentException("Product cannot be null");
+        }
+
+        Product inventoryProduct = inventoryService.findProductById(product.getProductId());
+        if (inventoryProduct == null) {
+            throw new IllegalArgumentException(
+                    "Product with ID " + product.getProductId() + " not found in inventory");
+        }
+        return inventoryProduct;
+    }
+
+    private void validateQuantityAvailability(Product product, int quantity) {
+        if (!ValidationUtils.isPositiveQuantity(quantity)) {
+            throw new IllegalArgumentException("Quantity must be greater than 0");
+        }
+
+        if (product.getStockQuantity() < quantity) {
+            throw new IllegalArgumentException(
+                    String.format("Insufficient stock for product %s. Available: %d, Requested: %d",
+                            product.getName(), product.getStockQuantity(), quantity));
+        }
+    }
+
+    private void ensureOrderHasItems(Order order) {
+        if (order.getItems().isEmpty()) {
+            throw new IllegalArgumentException("Cannot process an empty order");
+        }
+    }
+
+    private void ensureSufficientStock(Order order) {
+        for (OrderItem item : order.getItems()) {
+            Product product = inventoryService.findProductById(item.getProduct().getProductId());
+            if (product == null || product.getStockQuantity() < item.getQuantity()) {
+                throw new IllegalArgumentException(
+                        "Insufficient stock for product: " + item.getProduct().getName());
+            }
+        }
+    }
+
+    private void deductStock(Order order) {
+        for (OrderItem item : order.getItems()) {
+            Product product = inventoryService.findProductById(item.getProduct().getProductId());
+            if (product != null) {
+                product.reduceStock(item.getQuantity());
+            }
+        }
     }
 
     /**
