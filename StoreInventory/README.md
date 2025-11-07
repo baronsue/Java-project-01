@@ -17,6 +17,7 @@ A command-line application that demonstrates how a small retail store can manage
 - **Business Services** (`InventoryService`, `CustomerService`, `OrderService`, `ScenarioService`) separate concerns and orchestrate workflows.
 - **Utility Helpers** (`ValidationUtils`, `PriceCalculator`, `ReportPrinter`) centralise validation, price maths, and console formatting.
 - **Scenario Runner** executes the full demo with clear, formatted output and before/after comparisons.
+- **Accurate Analytics** freeze completed-order totals to prevent retroactive changes and power monthly revenue reporting.
 
 ---
 
@@ -87,7 +88,7 @@ java -cp target/classes com.store.Main
 5. **Low Stock Check:** list products below threshold and those out of stock.
 6. **Discounted Order:** place second order for loyal customer, apply discount tier, process order, show new points.
 7. **Search Operations:** find products by ID/name, customers by email/name.
-8. **Order Statistics:** total revenue, completed count, per-customer history, loyalty tier distribution.
+8. **Order Statistics:** total revenue, completed count, per-customer history, monthly revenue summary, loyalty tier distribution.
 9. **Bonus Error Handling:** demonstrate validation failures (duplicate product ID, insufficient stock, empty order processing, cancelling completed order).
 
 ---
@@ -126,14 +127,14 @@ Initial State:
 ...
 Subtotal:     $1250.00
 Tax (10%):    $125.00
-Discount (0%): $0.00
+Discount (0%): -$0.00
 ─────────────────────────
 TOTAL:        $1375.00
 
 ✅ Order processed successfully!
   • Laptop Stock: 14 units (reduced by 1)
   • Mouse Stock: 48 units (reduced by 2)
-  • Alice's Points: 137 (earned 131 points)
+  • Alice's Points: 137 (earned 137 points)
 
 🔴 BONUS: ERROR HANDLING DEMONSTRATIONS
 ----------------------------------------
