@@ -31,6 +31,14 @@ public class Order {
     private List<OrderItem> items;
     private OrderStatus status;
     private LocalDateTime orderDate;
+    private boolean totalsFrozen;
+    private double frozenSubtotal;
+    private double frozenTax;
+    private double frozenDiscount;
+    private double frozenTotal;
+    private double frozenDiscountRate;
+    private int frozenEarnedPoints;
+    private LocalDateTime completionDate;
 
     /**
      * Constructs a new Order with specified ID and customer.
@@ -146,6 +154,10 @@ public class Order {
      * @return Sum of all item.getSubtotal()
      */
     public double getSubtotal() {
+        if (totalsFrozen) {
+            return frozenSubtotal;
+        }
+
         double subtotal = 0.0;
         for (OrderItem item : items) {
             subtotal += item.getSubtotal();
@@ -160,7 +172,7 @@ public class Order {
      * @return Subtotal * 0.10
      */
     public double getTax() {
-        return PriceCalculator.calculateTax(getSubtotal());
+        return totalsFrozen ? frozenTax : PriceCalculator.calculateTax(getSubtotal());
     }
 
     /**
@@ -170,6 +182,10 @@ public class Order {
      * @return Subtotal * (customer.getLoyaltyDiscount() / 100.0)
      */
     public double getDiscount() {
+        if (totalsFrozen) {
+            return frozenDiscount;
+        }
+
         return PriceCalculator.calculateDiscount(getSubtotal(), customer.getLoyaltyDiscount());
     }
 
@@ -180,6 +196,10 @@ public class Order {
      * @return Subtotal + Tax - Discount
      */
     public double getTotal() {
+        if (totalsFrozen) {
+            return frozenTotal;
+        }
+
         return PriceCalculator.calculateTotal(getSubtotal(), getTax(), getDiscount());
     }
 
@@ -242,6 +262,72 @@ public class Order {
             }
         }
         return false;
+    }
+
+    /**
+     * Freezes monetary values for completed orders to ensure historic accuracy.
+     *
+     * @param subtotal       subtotal at completion time
+     * @param tax            tax at completion time
+     * @param discount       discount at completion time
+     * @param total          total at completion time
+     * @param discountRate   applied discount rate at completion time
+     * @param earnedPoints   loyalty points earned for this order
+     * @param completionTime timestamp when the order was completed
+     */
+    public void freezeTotals(double subtotal, double tax, double discount, double total,
+            double discountRate, int earnedPoints, LocalDateTime completionTime) {
+        if (totalsFrozen) {
+            throw new IllegalStateException("Order totals are already frozen");
+        }
+
+        this.frozenSubtotal = subtotal;
+        this.frozenTax = tax;
+        this.frozenDiscount = discount;
+        this.frozenTotal = total;
+        this.frozenDiscountRate = discountRate;
+        this.frozenEarnedPoints = earnedPoints;
+        this.completionDate = completionTime;
+        this.totalsFrozen = true;
+    }
+
+    /**
+     * Indicates whether pricing totals have been frozen.
+     *
+     * @return true if totals are frozen, false otherwise
+     */
+    public boolean isTotalsFrozen() {
+        return totalsFrozen;
+    }
+
+    /**
+     * Gets the discount rate applied when the order was completed.
+     *
+     * @return discount rate percentage
+     */
+    public double getAppliedDiscountRate() {
+        return totalsFrozen ? frozenDiscountRate : customer.getLoyaltyDiscount();
+    }
+
+    /**
+     * Gets the loyalty points earned from this order.
+     *
+     * @return earned loyalty points
+     */
+    public int getEarnedPoints() {
+        if (totalsFrozen) {
+            return frozenEarnedPoints;
+        }
+        return PriceCalculator.calculateLoyaltyPoints(getTotal());
+    }
+
+    /**
+     * Gets the completion timestamp for completed orders.
+     *
+     * @return completion timestamp, or null if order not completed
+     */
+    public LocalDateTime getCompletionDate() {
+        return completionDate;
     }
 
     @Override
